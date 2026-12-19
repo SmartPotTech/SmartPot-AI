@@ -52,19 +52,26 @@ def mlp(pipeline) -> dict:
 def isolation_forest(forest) -> dict:
     trees = []
     for tree, depths, lengths in zip(
-        forest.estimators_, forest._decision_path_lengths, forest._average_path_length_per_tree, strict=True
+        forest.estimators_,
+        forest._decision_path_lengths,
+        forest._average_path_length_per_tree,
+        strict=True,
     ):
         t = tree.tree_
         # Mismo cálculo que scikit-learn por hoja: profundidad + largo promedio del resto - 1.
         value = depths + lengths - 1.0
-        trees.append({
-            "left": t.children_left.tolist(),
-            "right": t.children_right.tolist(),
-            "feature": t.feature.tolist(),
-            "threshold": t.threshold.tolist(),
-            "value": value.tolist(),
-        })
-    denominator = len(forest.estimators_) * float(_average_path_length([forest._max_samples])[0])
+        trees.append(
+            {
+                "left": t.children_left.tolist(),
+                "right": t.children_right.tolist(),
+                "feature": t.feature.tolist(),
+                "threshold": t.threshold.tolist(),
+                "value": value.tolist(),
+            }
+        )
+    denominator = len(forest.estimators_) * float(
+        _average_path_length([forest._max_samples])[0]
+    )
     return {
         "kind": "isolation_forest",
         "denominator": denominator,
@@ -83,14 +90,20 @@ def forest_decision(spec: dict, x: np.ndarray) -> np.ndarray:
             node = 0
             while tree["left"][node] != -1:
                 feature = tree["feature"][node]
-                node = tree["left"][node] if x32[row, feature] <= tree["threshold"][node] else tree["right"][node]
+                node = (
+                    tree["left"][node]
+                    if x32[row, feature] <= tree["threshold"][node]
+                    else tree["right"][node]
+                )
             depth += tree["value"][node]
         out[row] = -(2.0 ** (-(depth / spec["denominator"]))) - spec["offset"]
     return out
 
 
 def main() -> None:
-    ai = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "SmartPot-AI").resolve()
+    ai = Path(
+        sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "SmartPot-AI"
+    ).resolve()
     sys.path.insert(0, str(ai))
     from app.engine.models import ModelRegistry  # noqa: PLC0415 - depende de la ruta recibida
 
@@ -107,16 +120,22 @@ def main() -> None:
 
     rng = np.random.default_rng(2026)
     positions = rng.uniform(-2.0, 3.0, size=(400, 2))
-    vectors = np.vstack([rng.uniform(-1.5, 2.5, size=(300, 6)), rng.uniform(3.0, 7.5, size=(100, 6))])
+    vectors = np.vstack(
+        [rng.uniform(-1.5, 2.5, size=(300, 6)), rng.uniform(3.0, 7.5, size=(100, 6))]
+    )
 
-    ventilation = registry.ventilation.predict_proba(registry._ventilation_features(positions))[:, 1]
+    ventilation = registry.ventilation.predict_proba(
+        registry._ventilation_features(positions)
+    )[:, 1]
     ph = registry.ph_correction.predict_proba(positions)[:, 1]
     anomaly = registry.anomaly.decision_function(vectors)
 
     exported = forest_decision(payload["anomaly"], vectors)
     gap = float(np.max(np.abs(exported - anomaly)))
     if gap > 1e-12:
-        raise SystemExit(f"The exported forest does not match scikit-learn (difference {gap})")
+        raise SystemExit(
+            f"The exported forest does not match scikit-learn (difference {gap})"
+        )
 
     golden = {
         "positions": positions.tolist(),
@@ -133,7 +152,9 @@ def main() -> None:
     fixtures = ROOT / "tests" / "fixtures" / "base_models_golden.json"
     fixtures.parent.mkdir(parents=True, exist_ok=True)
     fixtures.write_text(json.dumps(golden, separators=(",", ":")), encoding="utf-8")
-    print(f"Base models: {models} ({models.stat().st_size} bytes); reference cases: {fixtures}")
+    print(
+        f"Base models: {models} ({models.stat().st_size} bytes); reference cases: {fixtures}"
+    )
 
 
 if __name__ == "__main__":

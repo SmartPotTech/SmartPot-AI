@@ -29,7 +29,9 @@ def train(trainer: Path) -> None:
     from app.learning.store import ReadingStore  # noqa: PLC0415
     from tests.learning_data import lettuce_series  # noqa: PLC0415
 
-    readings = lettuce_series("crop-a", days=3.0) + lettuce_series("crop-b", days=3.0, seed=2)
+    readings = lettuce_series("crop-a", days=3.0) + lettuce_series(
+        "crop-b", days=3.0, seed=2
+    )
     store = ReadingStore(None)
     store.add(readings)
     state = fit_type("LETTUCE", store.load("LETTUCE", 12_000), 100, None)
@@ -50,7 +52,9 @@ def train(trainer: Path) -> None:
         onnx=False,
         trusted_public_key_hex=key.public_key().public_bytes_raw().hex(),
     )
-    (TARGET / "trusted_key.txt").write_text(key.public_key().public_bytes_raw().hex(), encoding="utf-8")
+    (TARGET / "trusted_key.txt").write_text(
+        key.public_key().public_bytes_raw().hex(), encoding="utf-8"
+    )
     bundle = json.loads((TARGET / "LETTUCE_inference.json").read_text(encoding="utf-8"))
     print(
         f"Models in {TARGET}; readings={state.readings_at_training}; "
@@ -59,5 +63,7 @@ def train(trainer: Path) -> None:
 
 
 if __name__ == "__main__":
-    project = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "SmartPot-Trainer").resolve()
+    project = Path(
+        sys.argv[1] if len(sys.argv) > 1 else ROOT.parent / "SmartPot-Trainer"
+    ).resolve()
     train(project)
