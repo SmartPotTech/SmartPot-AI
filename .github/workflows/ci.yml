@@ -112,4 +112,4 @@ jobs:
           cargo kani setup
 
       - name: Run Kani symbolic proofs
-        run: cargo kani --manifest-path SmartPot-AI/Cargo.toml --locked --output-format terse
+        run: cargo kani --manifest-path SmartPot-AI/Cargo.toml --output-format terse
