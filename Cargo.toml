@@ -64,7 +64,11 @@ protox = "0.10"
 
 [dev-dependencies]
 hyper-util = { version = "0.1", features = ["tokio"] }
+proptest = "1"
 tempfile = "3"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
 
 [profile.release]
 opt-level = 3
