@@ -39,3 +39,52 @@ jobs:
 
       - name: Build container image
         run: docker build -t smartpot-ia-rust:ci .
+
+  formal:
+    name: Formal Verification (TLA+, Trace & Kani)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout SmartPot-AI
+        uses: actions/checkout@v7
+        with:
+          path: SmartPot-AI
+
+      - name: Checkout formal toolchain (.github)
+        uses: actions/checkout@v7
+        with:
+          repository: SmartPotTech/.github
+          path: .github
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Emit SignedModelHotReload trace and run TLC checks
+        env:
+          SMARTPOT_TLA_TRACE_DIR: ${{ runner.temp }}/smartpot-traces
+        run: |
+          (cd SmartPot-AI && cargo test --test tla_trace --locked)
+          python .github/tools/formal/run_tlc.py --suite .github/tools/formal/suite.json --filter SignedModelHotReload
+          python .github/tools/formal/run_tlc.py \
+            --spec SmartPot-AI/formal/tla/SignedModelHotReload_Trace.tla \
+            --trace-file "${{ runner.temp }}/smartpot-traces/signed_model_ai.ndjson" \
+            --coverage 0 --workers 1
+
+      # Kani corre sobre la imagen fijada en .github/tools/formal/Dockerfile.kani para paridad local/CI.
+      - name: Run Kani symbolic proofs
+        run: |
+          docker build -f .github/tools/formal/Dockerfile.kani -t smartpot-kani:ci .github/tools/formal
+          docker run --rm -v "${{ github.workspace }}/SmartPot-AI:/work" smartpot-kani:ci --output-format terse
