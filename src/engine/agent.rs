@@ -40,11 +40,28 @@ pub struct Predictions {
     pub ph_correction: Option<f64>,
 }
 
-pub fn decide(
+/// Abstracción mínima de pertenencia sobre los actuadores cableados en el cultivo.
+pub trait ActuatorSet {
+    fn has_actuator(&self, name: &str) -> bool;
+}
+
+impl<S: std::hash::BuildHasher> ActuatorSet for HashSet<String, S> {
+    fn has_actuator(&self, name: &str) -> bool {
+        self.contains(name)
+    }
+}
+
+impl ActuatorSet for [&str] {
+    fn has_actuator(&self, name: &str) -> bool {
+        self.contains(&name)
+    }
+}
+
+pub fn decide<A: ActuatorSet + ?Sized>(
     diagnosis: &[ParameterDiagnosis],
     predictions: Predictions,
     facts: Facts,
-    actuators: &HashSet<String>,
+    actuators: &A,
     resting: bool,
     forecasts: &[Forecast],
 ) -> Vec<Action> {
@@ -57,7 +74,7 @@ pub fn decide(
                        action: &'static str,
                        duration: Option<i64>,
                        reason: &'static str| {
-        if actuators.contains(actuator) && actions.iter().all(|a| a.actuator != actuator) {
+        if actuators.has_actuator(actuator) && actions.iter().all(|a| a.actuator != actuator) {
             actions.push(Action {
                 actuator,
                 action,

@@ -32,6 +32,16 @@ pub fn parse_public_key(text: &str) -> Result<VerifyingKey, String> {
 
 /// `repr(float)` de Python: dígitos mínimos, notación fija entre 1e-4 y 1e16 y exponente con signo y dos cifras.
 pub fn python_float(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".into();
+    }
+    if value.is_infinite() {
+        return if value.is_sign_negative() {
+            "-Infinity".into()
+        } else {
+            "Infinity".into()
+        };
+    }
     if value == 0.0 {
         return if value.is_sign_negative() {
             "-0.0".into()
@@ -243,5 +253,12 @@ mod tests {
             blake2b_hex(b""),
             "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
         );
+    }
+
+    #[test]
+    fn non_finite_floats_never_panic() {
+        assert_eq!(python_float(f64::NAN), "NaN");
+        assert_eq!(python_float(f64::INFINITY), "Infinity");
+        assert_eq!(python_float(f64::NEG_INFINITY), "-Infinity");
     }
 }

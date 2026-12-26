@@ -112,11 +112,16 @@ impl Registry {
         self.models.load().get(crop_type).cloned()
     }
 
-    /// Instala un paquete ya validado (pruebas y cargas en memoria).
+    /// Instala un paquete ya validado (pruebas y cargas en memoria) con RCU atómico
+    /// para no perder actualizaciones concurrentes de `reload()` (H15).
     pub fn install(&self, bundle: Bundle) {
-        let mut next = (**self.models.load()).clone();
-        next.insert(bundle.crop_type.clone(), Arc::new(bundle));
-        self.models.store(Arc::new(next));
+        let crop_type = bundle.crop_type.clone();
+        let bundle = Arc::new(bundle);
+        self.models.rcu(move |current| {
+            let mut next = (**current).clone();
+            next.insert(crop_type.clone(), Arc::clone(&bundle));
+            next
+        });
     }
 
     /// Lee y verifica el paquete de una especie desde la carpeta compartida.
@@ -190,7 +195,7 @@ impl Registry {
         .unwrap_or_default();
 
         let mut report = ReloadReport::default();
-        let mut next = (**self.models.load()).clone();
+        let mut updates: Vec<(String, Arc<Bundle>)> = Vec::new();
         for (kind, result) in loaded {
             match result {
                 Ok(Some(bundle)) => {
@@ -200,7 +205,7 @@ impl Registry {
                     for problem in &bundle.disabled {
                         warn!("{kind}: model disabled ({problem})");
                     }
-                    next.insert(kind.clone(), Arc::new(bundle));
+                    updates.push((kind.clone(), Arc::new(bundle)));
                     report.reloaded.push(kind);
                 }
                 Ok(None) => {}
@@ -214,7 +219,15 @@ impl Registry {
             }
         }
         if report.rejected.is_empty() {
-            self.models.store(Arc::new(next));
+            if !updates.is_empty() {
+                self.models.rcu(move |current| {
+                    let mut next = (**current).clone();
+                    for (kind, bundle) in &updates {
+                        next.insert(kind.clone(), Arc::clone(bundle));
+                    }
+                    next
+                });
+            }
             if !report.reloaded.is_empty() {
                 info!("Learned models in memory: {}", report.reloaded.join(", "));
             }
