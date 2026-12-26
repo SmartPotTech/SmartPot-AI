@@ -91,7 +91,8 @@ jobs:
             ~/.kani
             ~/.cargo/bin/cargo-kani
             ~/.cargo/bin/kani
-          key: smartpot-kani-0.69.0-${{ runner.os }}-${{ runner.arch }}
+            ~/.rustup/toolchains/nightly-*
+          key: smartpot-kani-0.69.0-v2-${{ runner.os }}-${{ runner.arch }}
 
       - name: Emit SignedModelHotReload trace and run TLC checks
         env:
@@ -104,12 +105,15 @@ jobs:
             --trace-file "${{ runner.temp }}/smartpot-traces/signed_model_ai.ndjson" \
             --coverage 0 --workers 1
 
-      # Kani se ejecuta de forma nativa en ubuntu-latest con caché del toolchain para evitar reconstrucciones lentas.
-      - name: Install Kani verifier (if cache miss)
-        if: steps.kani-cache.outputs.cache-hit != 'true'
+      # Kani se ejecuta de forma nativa en ubuntu-latest y repara el toolchain nightly si falta en caché.
+      - name: Install or repair Kani verifier
         run: |
-          cargo install --locked kani-verifier --version 0.69.0
-          cargo kani setup
+          if [ ! -x "$HOME/.cargo/bin/cargo-kani" ]; then
+            cargo install --locked kani-verifier --version 0.69.0
+          fi
+          if [ ! -x "$HOME/.kani/kani-0.69.0/toolchain/bin/cargo" ]; then
+            cargo kani setup
+          fi
 
       - name: Run Kani symbolic proofs
         run: cargo kani --manifest-path SmartPot-AI/Cargo.toml --output-format terse
